@@ -11,6 +11,7 @@ datasources:
     secureJsonData:
       password: readonly_pass_2024    # 운영 시 환경변수 ${GRAFANA_AUDIT_DB_PASSWORD} 로 교체
     jsonData:
+      database: mcp_audit
       sslmode: disable
       postgresVersion: 1700           # PostgreSQL 17
       timescaledb: false

@@ -3,7 +3,7 @@
   "__requires": [
     {"type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0"},
     {"type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0"},
-    {"type": "datasource", "id": "postgres", "name": "PostgreSQL", "version": "1.0.0"}
+    {"type": "datasource", "id": "grafana-postgresql-datasource", "name": "PostgreSQL", "version": "1.0.0"}
   ],
   "annotations": {"list": []},
   "editable": true,
@@ -141,14 +141,17 @@
       "type": "timeseries"
     },
     {
-      "datasource": {"type": "postgres", "uid": "auditdb"},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "auditdb"},
       "fieldConfig": {"defaults": {}, "overrides": []},
       "gridPos": {"h": 10, "w": 24, "x": 0, "y": 26},
       "id": 9,
       "options": {"footer": {"show": false}, "showHeader": true},
       "targets": [
         {
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "auditdb"},
+          "editorMode": "code",
           "format": "table",
+          "rawQuery": true,
           "rawSql": "SELECT occurred_at, actor_type, action, resource_type, outcome, reason FROM audit_events ORDER BY occurred_at DESC LIMIT 100",
           "refId": "A"
         }
@@ -157,14 +160,17 @@
       "type": "table"
     },
     {
-      "datasource": {"type": "postgres", "uid": "auditdb"},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "auditdb"},
       "fieldConfig": {"defaults": {}, "overrides": []},
       "gridPos": {"h": 8, "w": 24, "x": 0, "y": 36},
       "id": 10,
       "options": {"footer": {"show": false}, "showHeader": true},
       "targets": [
         {
+          "datasource": {"type": "grafana-postgresql-datasource", "uid": "auditdb"},
+          "editorMode": "code",
           "format": "table",
+          "rawQuery": true,
           "rawSql": "SELECT occurred_at, action, outcome, reason, tool_name FROM audit_events WHERE action IN ('customer.export','document.delete','document.update') AND outcome <> 'success' ORDER BY occurred_at DESC LIMIT 100",
           "refId": "A"
         }
