@@ -68,7 +68,30 @@ curl http://localhost:18000/metrics | head
 
 Grafana 로컬 기본 계정은 `admin` / `Grafana@2024!` 입니다.
 
-### 6. 테스트 실행
+### 6. Codex에 MCP 서버 추가
+
+Codex에서 이 프로젝트의 MCP 서버를 사용하려면, 서버가 실행 중인 상태에서 streamable HTTP endpoint를 등록합니다.
+
+```bash
+codex mcp add mcp-server-howto --url http://localhost:18000/mcp/
+```
+
+등록 확인:
+
+```bash
+codex mcp list
+codex mcp get mcp-server-howto
+```
+
+등록 후에는 Codex 세션을 재시작하는 것이 안전합니다.
+
+등록을 제거하려면:
+
+```bash
+codex mcp remove mcp-server-howto
+```
+
+### 7. 테스트 실행
 
 Python 의존성을 설치한 뒤 테스트를 실행합니다.
 
@@ -83,7 +106,7 @@ uv run pytest
 python -m pytest
 ```
 
-### 7. 종료
+### 8. 종료
 
 ```bash
 docker compose down

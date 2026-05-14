@@ -51,6 +51,7 @@ mcp = FastMCP(
     "mcp-server-howto",
     stateless_http=True,
     json_response=True,
+    streamable_http_path="/",
 )
 
 
