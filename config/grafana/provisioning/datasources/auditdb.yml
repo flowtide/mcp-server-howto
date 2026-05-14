@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: AuditDB
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    database: mcp_audit
+    user: grafana_readonly
+    secureJsonData:
+      password: readonly_pass_2024    # 운영 시 환경변수 ${GRAFANA_AUDIT_DB_PASSWORD} 로 교체
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1600           # PostgreSQL 16
+      timescaledb: false
+    editable: false

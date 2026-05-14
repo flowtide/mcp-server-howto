@@ -1,0 +1,64 @@
+groups:
+  - name: mcp-server.rules
+    rules:
+
+      # Tool 오류율 > 5% (10분 지속)
+      - alert: MCPHighToolErrorRate
+        expr: |
+          (
+            sum(rate(mcp_tool_calls_total{outcome="error"}[5m]))
+            /
+            clamp_min(sum(rate(mcp_tool_calls_total[5m])), 1)
+          ) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MCP tool 오류율 높음"
+          description: "Tool 오류율이 5%를 10분 이상 초과했습니다."
+
+      # P95 latency > 1초 (10분 지속)
+      - alert: MCPHighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(mcp_tool_latency_seconds_bucket[5m])) by (le, tool)
+          ) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MCP tool P95 응답 지연"
+          description: "하나 이상의 tool에서 P95 latency가 1초를 초과했습니다."
+
+      # Permission denied 급증 (5분 지속)
+      - alert: MCPAuditDeniedSpike
+        expr: |
+          sum(rate(mcp_audit_events_total{outcome="denied"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MCP 권한 거부 급증"
+          description: "Permission denied 감사 이벤트가 임계값을 초과했습니다."
+
+      # Metrics endpoint 다운 (3분 지속)
+      - alert: MCPMetricsEndpointDown
+        expr: up{job="mcp-server"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MCP 서버 scrape 불가"
+          description: "Prometheus가 MCP 서버 /metrics 엔드포인트를 수집할 수 없습니다."
+
+      # 감사 이벤트 write 실패 발생
+      - alert: MCPAuditWriteError
+        expr: |
+          increase(mcp_audit_write_errors_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MCP 감사 DB 기록 실패"
+          description: "감사 이벤트가 PostgreSQL에 기록되지 않았습니다."

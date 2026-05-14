@@ -1,0 +1,186 @@
+{
+  "__inputs": [],
+  "__requires": [
+    {"type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0"},
+    {"type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0"},
+    {"type": "datasource", "id": "postgres", "name": "PostgreSQL", "version": "1.0.0"}
+  ],
+  "annotations": {"list": []},
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0},
+      "id": 1,
+      "title": "Tool 호출 현황",
+      "type": "row"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {
+        "defaults": {"color": {"mode": "palette-classic"}, "unit": "reqps"},
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 1},
+      "id": 2,
+      "options": {"legend": {"calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom"}},
+      "targets": [
+        {
+          "expr": "sum(rate(mcp_tool_calls_total[5m])) by (tool)",
+          "legendFormat": "{{tool}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Tool 호출량 (RPS by tool)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {
+        "defaults": {"color": {"mode": "palette-classic"}, "unit": "percentunit", "max": 1, "min": 0},
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 1},
+      "id": 3,
+      "targets": [
+        {
+          "expr": "sum(rate(mcp_tool_calls_total{outcome=\"error\"}[5m])) by (tool) / clamp_min(sum(rate(mcp_tool_calls_total[5m])) by (tool), 0.001)",
+          "legendFormat": "{{tool}} 오류율",
+          "refId": "A"
+        }
+      ],
+      "title": "Tool 오류율",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {
+        "defaults": {"color": {"mode": "palette-classic"}, "unit": "s"},
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 9},
+      "id": 4,
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(mcp_tool_latency_seconds_bucket[5m])) by (le, tool))",
+          "legendFormat": "{{tool}} P95",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(mcp_tool_latency_seconds_bucket[5m])) by (le, tool))",
+          "legendFormat": "{{tool}} P50",
+          "refId": "B"
+        }
+      ],
+      "title": "Tool Latency P95 / P50",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {
+        "defaults": {"color": {"mode": "palette-classic"}, "unit": "short"},
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 9},
+      "id": 5,
+      "targets": [
+        {
+          "expr": "mcp_active_requests",
+          "legendFormat": "active requests",
+          "refId": "A"
+        }
+      ],
+      "title": "Active Requests",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 17},
+      "id": 6,
+      "title": "감사 이벤트",
+      "type": "row"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {
+        "defaults": {"color": {"mode": "palette-classic"}, "unit": "reqps"},
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 18},
+      "id": 7,
+      "targets": [
+        {
+          "expr": "sum(rate(mcp_audit_events_total{outcome=\"denied\"}[5m])) by (action)",
+          "legendFormat": "denied: {{action}}",
+          "refId": "A"
+        }
+      ],
+      "title": "거부된 요청 (action별)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {
+        "defaults": {"color": {"mode": "palette-classic"}, "unit": "reqps"},
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 18},
+      "id": 8,
+      "targets": [
+        {
+          "expr": "sum(rate(mcp_audit_events_total[5m])) by (action, outcome)",
+          "legendFormat": "{{action}} / {{outcome}}",
+          "refId": "A"
+        }
+      ],
+      "title": "감사 이벤트 추이 (action+outcome)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "auditdb"},
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "gridPos": {"h": 10, "w": 24, "x": 0, "y": 26},
+      "id": 9,
+      "options": {"footer": {"show": false}, "showHeader": true},
+      "targets": [
+        {
+          "format": "table",
+          "rawSql": "SELECT occurred_at, actor_type, action, resource_type, outcome, reason FROM audit_events ORDER BY occurred_at DESC LIMIT 100",
+          "refId": "A"
+        }
+      ],
+      "title": "최근 감사 이벤트 (AuditDB)",
+      "type": "table"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "auditdb"},
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 36},
+      "id": 10,
+      "options": {"footer": {"show": false}, "showHeader": true},
+      "targets": [
+        {
+          "format": "table",
+          "rawSql": "SELECT occurred_at, action, outcome, reason, tool_name FROM audit_events WHERE action IN ('customer.export','document.delete','document.update') AND outcome <> 'success' ORDER BY occurred_at DESC LIMIT 100",
+          "refId": "A"
+        }
+      ],
+      "title": "민감 작업 실패 이벤트",
+      "type": "table"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 38,
+  "tags": ["mcp", "fastmcp", "python"],
+  "templating": {"list": []},
+  "time": {"from": "now-1h", "to": "now"},
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "MCP Server Dashboard",
+  "uid": "mcp-server-v1",
+  "version": 1
+}

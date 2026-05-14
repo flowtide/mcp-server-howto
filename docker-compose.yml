@@ -1,0 +1,122 @@
+services:
+
+  # ── MCP 서버 ────────────────────────────────────────────
+  mcp-server:
+    build: .
+    container_name: mcp-server
+    environment:
+      MCP_ENVIRONMENT:         local
+      MCP_HOST:                0.0.0.0
+      MCP_PORT:                "8000"
+      MCP_AUTH_REQUIRED:       "false"          # 로컬 개발용. 운영 시 true
+      MCP_AUDIT_ENABLED:       "true"
+      MCP_AUDIT_DB_DSN:        postgresql://mcp_user:mcp_pass_2024@postgres:5432/mcp_audit
+      MCP_REDIS_URL:           redis://redis:6379/0
+      MCP_AUDIT_HMAC_SECRET:   "local-dev-hmac-secret-change-in-prod"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      timeout:  5s
+      retries:  5
+      start_period: 20s
+    networks:
+      - mcp-net
+    restart: unless-stopped
+
+  # ── PostgreSQL (감사 DB) ─────────────────────────────────
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    environment:
+      POSTGRES_USER:     mcp_user
+      POSTGRES_PASSWORD: mcp_pass_2024
+      POSTGRES_DB:       mcp_audit
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro   # 컨테이너 최초 기동 시 SQL 자동 실행
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mcp_user -d mcp_audit"]
+      interval: 5s
+      timeout:  3s
+      retries:  10
+    networks:
+      - mcp-net
+    restart: unless-stopped
+
+  # ── Redis (캐시) ────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    command: redis-server --save "" --appendonly no   # 개발환경 in-memory
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout:  3s
+      retries:  10
+    networks:
+      - mcp-net
+    restart: unless-stopped
+
+  # ── Prometheus ─────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./config/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+      - "--web.console.templates=/usr/share/prometheus/consoles"
+    ports:
+      - "9090:9090"
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    networks:
+      - mcp-net
+    restart: unless-stopped
+
+  # ── Grafana ─────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER:     admin
+      GF_SECURITY_ADMIN_PASSWORD: "Grafana@2024!"   # 로컬 예시값. 운영 시 변경 필수
+      GF_INSTALL_PLUGINS:         grafana-postgresql-datasource
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - postgres
+    networks:
+      - mcp-net
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  mcp-net:
+    driver: bridge
