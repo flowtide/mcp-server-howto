@@ -45,24 +45,26 @@ python --version           # Python 3.12.x
 
 ### 서비스 포트 맵
 
-| 서비스 | 포트 | 프로토콜 | 용도 |
-|---|---|---|---|
-| mcp-server | **8000** | HTTP | MCP Streamable HTTP, /metrics, /healthz, /readyz |
-| postgres | **5432** | TCP | PostgreSQL 감사 DB |
-| redis | **6379** | TCP | 캐시 |
-| prometheus | **9090** | HTTP | Prometheus UI 및 API |
-| grafana | **3000** | HTTP | Grafana 대시보드 |
+아래 포트는 Docker host에서 접근하는 포트입니다. 컨테이너 내부 포트는 기본값을 유지합니다.
+
+| 서비스 | Host 포트 | Container 포트 | 프로토콜 | 용도 |
+|---|---|---|---|---|
+| mcp-server | **18000** | 8000 | HTTP | MCP Streamable HTTP, /metrics, /healthz, /readyz |
+| postgres | **15432** | 5432 | TCP | PostgreSQL 감사 DB |
+| redis | **16379** | 6379 | TCP | 캐시 |
+| prometheus | **19090** | 9090 | HTTP | Prometheus UI 및 API |
+| grafana | **13000** | 3000 | HTTP | Grafana 대시보드 |
 
 ### 엔드포인트 목록
 
 | URL | 설명 |
 |---|---|
-| `http://localhost:8000/mcp` | MCP Streamable HTTP endpoint |
-| `http://localhost:8000/metrics` | Prometheus scrape endpoint |
-| `http://localhost:8000/healthz` | 프로세스 생존 확인 |
-| `http://localhost:8000/readyz` | 의존성 준비 상태 확인 |
-| `http://localhost:9090` | Prometheus UI |
-| `http://localhost:3000` | Grafana UI |
+| `http://localhost:18000/mcp` | MCP Streamable HTTP endpoint |
+| `http://localhost:18000/metrics` | Prometheus scrape endpoint |
+| `http://localhost:18000/healthz` | 프로세스 생존 확인 |
+| `http://localhost:18000/readyz` | 의존성 준비 상태 확인 |
+| `http://localhost:19090` | Prometheus UI |
+| `http://localhost:13000` | Grafana UI |
 
 ### 기본 계정 정보 (로컬 개발용)
 
@@ -109,15 +111,15 @@ docker compose up --build -d
 docker compose ps
 
 # MCP 서버 헬스 체크
-curl http://localhost:8000/healthz
+curl http://localhost:18000/healthz
 # 응답: {"status":"healthy"}
 
 # 의존성 준비 상태
-curl http://localhost:8000/readyz
+curl http://localhost:18000/readyz
 # 응답: {"status":"healthy","timestamp":"...","checks":[...]}
 
 # Prometheus 지표 확인
-curl http://localhost:8000/metrics | head -30
+curl http://localhost:18000/metrics | head -30
 
 # 로그 확인
 docker compose logs -f mcp-server
@@ -172,7 +174,7 @@ redis://[:<password>@]<host>:<port>/<db>
 
 ```bash
 # MCP Inspector 설치 (Node.js 필요)
-npx @modelcontextprotocol/inspector http://localhost:8000/mcp
+npx @modelcontextprotocol/inspector http://localhost:18000/mcp
 ```
 
 브라우저가 자동으로 열립니다. Tools 탭에서 다음 도구를 테스트합니다:
@@ -194,7 +196,7 @@ Resources 탭에서 확인:
 
 ```bash
 # MCP initialize
-curl -X POST http://localhost:8000/mcp \
+curl -X POST http://localhost:18000/mcp \
   -H "Content-Type: application/json" \
   -d '{
     "jsonrpc": "2.0",
@@ -208,12 +210,12 @@ curl -X POST http://localhost:8000/mcp \
   }'
 
 # tools/list
-curl -X POST http://localhost:8000/mcp \
+curl -X POST http://localhost:18000/mcp \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
 
 # tools/call — lookup_customer
-curl -X POST http://localhost:8000/mcp \
+curl -X POST http://localhost:18000/mcp \
   -H "Content-Type: application/json" \
   -d '{
     "jsonrpc": "2.0",
@@ -287,8 +289,8 @@ docker compose --env-file .env.staging build
 docker compose --env-file .env.staging up -d
 
 # 4. 검증
-curl http://<staging-host>:8000/healthz
-curl http://<staging-host>:8000/readyz
+curl http://<staging-host>:18000/healthz
+curl http://<staging-host>:18000/readyz
 ```
 
 ### 6.2 Docker Image 태깅 및 레지스트리 푸시
@@ -323,14 +325,14 @@ docker push <account>.dkr.ecr.ap-northeast-2.amazonaws.com/mcp-server-howto:1.0.
 
 ### 7.1 Grafana 초기 접속
 
-1. `http://localhost:3000` 접속
+1. `http://localhost:13000` 접속
 2. admin / `Grafana@2024!` 로그인
 3. 좌측 메뉴 → **Dashboards** → **MCP Server** 폴더
 4. **MCP Server Dashboard** 클릭
 
 ### 7.2 Prometheus 확인
 
-`http://localhost:9090/targets` 에서 `mcp-server` job이 `UP` 상태인지 확인합니다.
+`http://localhost:19090/targets` 에서 `mcp-server` job이 `UP` 상태인지 확인합니다.
 
 주요 PromQL 쿼리:
 
@@ -441,7 +443,7 @@ docker exec -it postgres psql -U mcp_user -d mcp_audit -c \
 docker compose restart postgres
 
 # 5. 복구 확인
-curl http://localhost:8000/readyz
+curl http://localhost:18000/readyz
 ```
 
 ### Case 4: MCP 서버 응답 없음
@@ -451,7 +453,7 @@ curl http://localhost:8000/readyz
 docker compose ps mcp-server
 
 # 2. 헬스 체크
-curl -v http://localhost:8000/healthz
+curl -v http://localhost:18000/healthz
 
 # 3. 로그 확인
 docker compose logs mcp-server --tail=100
@@ -487,7 +489,7 @@ docker compose up --build -d mcp-server
 
 ### 모니터링
 
-- [ ] Prometheus → `http://localhost:9090/targets` mcp-server `UP` 확인
+- [ ] Prometheus → `http://localhost:19090/targets` mcp-server `UP` 확인
 - [ ] Grafana 대시보드 정상 로드 확인
 - [ ] Alert rule 활성화 확인
 - [ ] Grafana → AuditDB datasource 연결 확인
@@ -534,9 +536,9 @@ docker exec -it postgres psql -U mcp_user -d mcp_audit -f /docker-entrypoint-ini
 
 ### Prometheus scrape 실패
 
-`http://localhost:9090/targets` 에서 `mcp-server` job이 `DOWN`인 경우:
+`http://localhost:19090/targets` 에서 `mcp-server` job이 `DOWN`인 경우:
 1. `docker compose ps mcp-server` 로 서버 상태 확인
-2. `curl http://localhost:8000/metrics` 직접 테스트
+2. `curl http://localhost:18000/metrics` 직접 테스트
 3. Docker 네트워크 확인: `docker network ls`
 
 ### 감사 이벤트가 DB에 저장되지 않음

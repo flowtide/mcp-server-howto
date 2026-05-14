@@ -14,7 +14,7 @@ services:
       MCP_REDIS_URL:           redis://redis:6379/0
       MCP_AUDIT_HMAC_SECRET:   "local-dev-hmac-secret-change-in-prod"
     ports:
-      - "8000:8000"
+      - "18000:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -40,7 +40,7 @@ services:
       POSTGRES_PASSWORD: mcp_pass_2024
       POSTGRES_DB:       mcp_audit
     ports:
-      - "5432:5432"
+      - "15432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./sql:/docker-entrypoint-initdb.d:ro   # 컨테이너 최초 기동 시 SQL 자동 실행
@@ -58,7 +58,7 @@ services:
     image: redis:7-alpine
     container_name: redis
     ports:
-      - "6379:6379"
+      - "16379:6379"
     command: redis-server --save "" --appendonly no   # 개발환경 in-memory
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -83,7 +83,7 @@ services:
       - "--web.console.libraries=/usr/share/prometheus/console_libraries"
       - "--web.console.templates=/usr/share/prometheus/consoles"
     ports:
-      - "9090:9090"
+      - "19090:9090"
     depends_on:
       mcp-server:
         condition: service_healthy
@@ -104,7 +104,7 @@ services:
       - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "13000:3000"
     depends_on:
       - prometheus
       - postgres

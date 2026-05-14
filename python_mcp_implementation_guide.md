@@ -854,7 +854,7 @@ services:
       MCP_REDIS_URL: redis://redis:6379/0
       MCP_AUDIT_HMAC_SECRET: change-this-in-prod
     ports:
-      - "8000:8000"
+      - "18000:8000"
     depends_on:
       - postgres
       - redis
@@ -866,7 +866,7 @@ services:
       - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./config/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
     ports:
-      - "9090:9090"
+      - "19090:9090"
     depends_on:
       - mcp-server
 
@@ -880,7 +880,7 @@ services:
       - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "3000:3000"
+      - "13000:3000"
     depends_on:
       - prometheus
       - postgres
@@ -893,7 +893,7 @@ services:
       POSTGRES_PASSWORD: mcp
       POSTGRES_DB: mcp
     ports:
-      - "5432:5432"
+      - "15432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./sql:/docker-entrypoint-initdb.d:ro
@@ -902,7 +902,7 @@ services:
     image: redis:7
     container_name: redis
     ports:
-      - "6379:6379"
+      - "16379:6379"
 
 volumes:
   postgres-data:
