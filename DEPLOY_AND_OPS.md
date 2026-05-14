@@ -59,7 +59,7 @@ python --version           # Python 3.12.x
 
 | URL | 설명 |
 |---|---|
-| `http://localhost:18000/mcp` | MCP Streamable HTTP endpoint |
+| `http://localhost:18000/mcp/` | MCP Streamable HTTP endpoint |
 | `http://localhost:18000/metrics` | Prometheus scrape endpoint |
 | `http://localhost:18000/healthz` | 프로세스 생존 확인 |
 | `http://localhost:18000/readyz` | 의존성 준비 상태 확인 |
@@ -174,7 +174,7 @@ redis://[:<password>@]<host>:<port>/<db>
 
 ```bash
 # MCP Inspector 설치 (Node.js 필요)
-npx @modelcontextprotocol/inspector http://localhost:18000/mcp
+npx @modelcontextprotocol/inspector http://localhost:18000/mcp/
 ```
 
 브라우저가 자동으로 열립니다. Tools 탭에서 다음 도구를 테스트합니다:
@@ -196,7 +196,7 @@ Resources 탭에서 확인:
 
 ```bash
 # MCP initialize
-curl -X POST http://localhost:18000/mcp \
+curl -X POST http://localhost:18000/mcp/ \
   -H "Content-Type: application/json" \
   -d '{
     "jsonrpc": "2.0",
@@ -210,12 +210,12 @@ curl -X POST http://localhost:18000/mcp \
   }'
 
 # tools/list
-curl -X POST http://localhost:18000/mcp \
+curl -X POST http://localhost:18000/mcp/ \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
 
 # tools/call — lookup_customer
-curl -X POST http://localhost:18000/mcp \
+curl -X POST http://localhost:18000/mcp/ \
   -H "Content-Type: application/json" \
   -d '{
     "jsonrpc": "2.0",
@@ -329,6 +329,15 @@ docker push <account>.dkr.ecr.ap-northeast-2.amazonaws.com/mcp-server-howto:1.0.
 2. admin / `Grafana@2024!` 로그인
 3. 좌측 메뉴 → **Dashboards** → **MCP Server** 폴더
 4. **MCP Server Dashboard** 클릭
+
+대시보드는 고정 datasource UID를 사용합니다.
+
+| datasource | UID | 비고 |
+|---|---|---|
+| Prometheus | `prometheus` | Prometheus 패널 |
+| AuditDB | `auditdb` | PostgreSQL 감사 이벤트 패널 |
+
+Grafana 13의 PostgreSQL 패널은 datasource 기본 DB를 `jsonData.database`에서도 참조합니다. `config/grafana/provisioning/datasources/auditdb.yml`의 `database`와 `jsonData.database`가 모두 `mcp_audit`인지 확인합니다.
 
 ### 7.2 Prometheus 확인
 
@@ -533,6 +542,16 @@ docker exec -it postgres psql -U mcp_user -d mcp_audit -c "\du"
 ```bash
 docker exec -it postgres psql -U mcp_user -d mcp_audit -f /docker-entrypoint-initdb.d/001_create_audit_events.sql
 ```
+
+패널에서 다음 오류가 보이는 경우:
+
+```
+You do not currently have a default database configured for this data source.
+```
+
+→ `config/grafana/provisioning/datasources/auditdb.yml`에 `database: mcp_audit`와 `jsonData.database: mcp_audit`가 모두 있는지 확인한다.
+→ 대시보드의 AuditDB 패널 datasource type이 `grafana-postgresql-datasource`, uid가 `auditdb`인지 확인한다.
+→ 설정 수정 후 `docker compose restart grafana`로 provisioning을 다시 읽게 한다.
 
 ### Prometheus scrape 실패
 

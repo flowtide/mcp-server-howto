@@ -183,7 +183,7 @@ mcp = FastMCP(
     "mcp-server-howto",
     stateless_http=True,
     json_response=True,
-    streamable_http_path="/",  # ASGI에서 /mcp에 mount할 때 최종 endpoint를 /mcp로 만들기 위함
+    streamable_http_path="/",  # ASGI에서 /mcp에 mount할 때 최종 endpoint를 /mcp/로 만들기 위함
 )
 
 
@@ -300,7 +300,7 @@ app = Starlette(
 
 | 경로 | 목적 |
 |---|---|
-| `/mcp` | MCP Streamable HTTP endpoint |
+| `/mcp/` | MCP Streamable HTTP endpoint |
 | `/metrics` | Prometheus scrape endpoint |
 | `/healthz` | 프로세스 생존 확인 |
 | `/readyz` | DB, Redis, 외부 API 등 의존성 준비 상태 확인 |
@@ -739,11 +739,15 @@ apiVersion: 1
 
 datasources:
   - name: Prometheus
+    uid: prometheus
     type: prometheus
     access: proxy
     url: http://prometheus:9090
     isDefault: true
     editable: false
+    jsonData:
+      httpMethod: POST
+      prometheusType: Prometheus
 ```
 
 ### 14.2 감사 DB datasource 선택
@@ -755,18 +759,22 @@ apiVersion: 1
 
 datasources:
   - name: AuditDB
+    uid: auditdb
     type: postgres
     access: proxy
     url: postgres:5432
-    database: mcp
+    database: mcp_audit
     user: grafana_readonly
     secureJsonData:
       password: ${GRAFANA_AUDIT_DB_PASSWORD}
     jsonData:
+      database: mcp_audit
       sslmode: disable
-      postgresVersion: 1500
+      postgresVersion: 1700
       timescaledb: false
 ```
+
+Grafana 13 기준으로 AuditDB 대시보드 패널은 `grafana-postgresql-datasource` 타입과 `uid: auditdb`를 사용한다. PostgreSQL datasource의 기본 DB는 top-level `database`와 `jsonData.database`에 모두 지정해 UI 패널과 backend query가 같은 DB를 보도록 한다.
 
 ### 14.3 Grafana 대시보드 패널
 
@@ -778,7 +786,7 @@ datasources:
 | 거부된 요청 | Prometheus | `sum(rate(mcp_audit_events_total{outcome="denied"}[5m])) by (action)` |
 | 감사 이벤트 추이 | Prometheus | `sum(rate(mcp_audit_events_total[5m])) by (action, outcome)` |
 | 최근 감사 이벤트 | AuditDB | `SELECT occurred_at, actor_type, action, resource_type, outcome, reason FROM audit_events ORDER BY occurred_at DESC LIMIT 100` |
-| 민감 작업 실패 | AuditDB | `SELECT occurred_at, action, outcome, reason FROM audit_events WHERE action IN ('customer.export','document.delete') AND outcome <> 'success' ORDER BY occurred_at DESC LIMIT 100` |
+| 민감 작업 실패 | AuditDB | `SELECT occurred_at, action, outcome, reason, tool_name FROM audit_events WHERE action IN ('customer.export','document.delete','document.update') AND outcome <> 'success' ORDER BY occurred_at DESC LIMIT 100` |
 
 ### 14.4 Grafana 알림 정책
 
@@ -953,7 +961,7 @@ CMD ["uv", "run", "gunicorn", "app.main:app", "-k", "uvicorn.workers.UvicornWork
 
 ### 18.2 통합 테스트
 
-- `/mcp` endpoint에 MCP Inspector 또는 client로 연결
+- `/mcp/` endpoint에 MCP Inspector 또는 client로 연결
 - `/metrics`가 Prometheus text exposition을 반환하는지 확인
 - `/readyz`가 DB 장애 시 degraded/unhealthy를 반환하는지 확인
 - 감사 DB insert 실패 시 tool 처리 정책이 의도와 일치하는지 확인

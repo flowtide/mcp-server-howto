@@ -61,7 +61,7 @@ curl http://localhost:18000/metrics | head
 
 | 대상 | URL |
 |---|---|
-| MCP endpoint | `http://localhost:18000/mcp` |
+| MCP endpoint | `http://localhost:18000/mcp/` |
 | Metrics | `http://localhost:18000/metrics` |
 | Prometheus | `http://localhost:19090` |
 | Grafana | `http://localhost:13000` |
