@@ -33,7 +33,7 @@ services:
 
   # ── PostgreSQL (감사 DB) ─────────────────────────────────
   postgres:
-    image: postgres:16
+    image: postgres:17
     container_name: postgres
     environment:
       POSTGRES_USER:     mcp_user
@@ -55,7 +55,7 @@ services:
 
   # ── Redis (캐시) ────────────────────────────────────────
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: redis
     ports:
       - "16379:6379"

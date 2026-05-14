@@ -886,7 +886,7 @@ services:
       - postgres
 
   postgres:
-    image: postgres:16
+    image: postgres:17
     container_name: postgres
     environment:
       POSTGRES_USER: mcp
@@ -899,7 +899,7 @@ services:
       - ./sql:/docker-entrypoint-initdb.d:ro
 
   redis:
-    image: redis:7
+    image: redis:8-alpine
     container_name: redis
     ports:
       - "16379:6379"
