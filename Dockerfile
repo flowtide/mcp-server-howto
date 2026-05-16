@@ -41,4 +41,5 @@ CMD ["gunicorn", "app.main:app", \
      "--timeout", "60", \
      "--graceful-timeout", "30", \
      "--access-logfile", "-", \
-     "--error-logfile", "-"]
+     "--error-logfile", "-", \
+     "--logger-class", "app.gunicorn_logger.JsonAccessLogger"]

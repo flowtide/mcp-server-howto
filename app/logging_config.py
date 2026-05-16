@@ -4,8 +4,8 @@
   strips None values, notably request_id when the ContextVar is unset.
 - RequestIdFilter attaches the current request_id_var value to each record.
 - setup_logging() is idempotent. It resets root handlers, attaches one
-  StreamHandler(stdout), and silences uvicorn.access so the custom gunicorn
-  JSON access logger can own HTTP access logging in a later PR.
+  StreamHandler(stdout), and leaves uvicorn.access on its Gunicorn-provided
+  handler so JsonAccessLogger can own HTTP access logging.
 
 CAVEAT: ContextVar values are not automatically copied by loop.run_in_executor
 (separate threads). The app does not currently use it.
@@ -61,9 +61,8 @@ def setup_logging(level: str = "INFO") -> None:
     root.setLevel(level)
 
     uv_access = logging.getLogger("uvicorn.access")
-    uv_access.handlers = []
     uv_access.propagate = False
-    uv_access.disabled = True
+    uv_access.disabled = False
 
     for name in ("uvicorn.error", "gunicorn.error"):
         logger = logging.getLogger(name)
