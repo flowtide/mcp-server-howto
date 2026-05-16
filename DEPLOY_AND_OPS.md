@@ -606,3 +606,20 @@ MCP_ENVIRONMENT=staging  # 또는 prod
 4. `docker-compose.yml`에서 loki/alloy 서비스 + volumes 항목 제거.
 5. 각 서비스의 `logging:` 블록은 유지 (rotation은 통합로그와 무관하게 이득).
 6. 앱 코드 변경 없음 → 무위험.
+
+### 요청 단위 추적 (request_id, 2A 이후)
+
+응답 헤더 `X-Request-Id` 값을 Grafana 대시보드 **Unified Logs** 의 `request_id` 변수에 입력하면 그 요청의 모든 로그(앱/access/audit-mirror)가 4번째 패널 **Request trace**에 시간순으로 표시된다.
+
+자주 쓰는 LogQL:
+
+| 목적 | 쿼리 |
+|---|---|
+| 한 요청 전체 동선 | `{project="mcp-server-howto"} \| json \| request_id="<id>"` |
+| 에러 라인만 요청 ID와 함께 | `{project="mcp-server-howto"} \| json \| level="ERROR" \| line_format "{{.request_id}} {{.logger}}: {{.msg}}"` |
+| 1초 초과 access 라인 | `{project="mcp-server-howto", service="mcp-server"} \| json \| logger="gunicorn.access" \| duration_ms > 1000` |
+| 특정 status 코드 (예: 5xx) | `{project="mcp-server-howto", service="mcp-server"} \| json \| logger="gunicorn.access" \| status >= 500` |
+
+주의:
+- `__error__=""` 필터를 LogQL 끝에 붙이지 않으면 plain text 잔존 라인이 결과를 오염시킬 수 있다. JSON 본문 쿼리에는 권장.
+- `request_id`는 라벨이 아닌 본문 필드 — Loki 인덱스를 폭발시키지 않는다. `label_values()`로 자동완성은 안 됨 (의도).

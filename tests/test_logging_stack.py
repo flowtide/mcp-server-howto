@@ -41,13 +41,15 @@ def test_loki_datasource_healthy():
 
 
 def test_unified_logs_dashboard_present():
-    r = httpx.get(
-        f"{GRAFANA_URL}/api/dashboards/uid/unified-logs", auth=GRAFANA_AUTH
-    )
+    r = httpx.get(f"{GRAFANA_URL}/api/dashboards/uid/unified-logs", auth=GRAFANA_AUTH)
     assert r.status_code == 200, r.text
     dash = r.json()["dashboard"]
     assert dash["title"] == "Unified Logs"
-    assert len(dash["panels"]) == 3
+    assert len(dash["panels"]) == 4
+    titles = {p["title"] for p in dash["panels"]}
+    assert "Request trace" in titles, f"Request trace panel missing. got: {titles}"
+    var_names = {v["name"] for v in dash["templating"]["list"]}
+    assert "request_id" in var_names, f"request_id variable missing. got: {var_names}"
 
 
 def test_log_lines_reach_loki():
