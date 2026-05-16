@@ -112,10 +112,61 @@ services:
       - mcp-net
     restart: unless-stopped
 
+  # ── 통합 로그: Loki ─────────────────────────────────────
+  loki:
+    image: grafana/loki:3.2.1
+    container_name: loki
+    volumes:
+      - ./config/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - mcp-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3100/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  # ── 통합 로그 수집: Grafana Alloy ───────────────────────
+  alloy:
+    image: grafana/alloy:v1.4.2
+    container_name: alloy
+    user: "0:${DOCKER_GID:-999}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./config/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+      - /etc/alloy/config.alloy
+    depends_on:
+      loki:
+        condition: service_healthy
+    networks:
+      - mcp-net
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+
 volumes:
   postgres-data:
   prometheus-data:
   grafana-data:
+  loki-data:
+  alloy-data:
 
 networks:
   mcp-net:
