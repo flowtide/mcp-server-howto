@@ -570,3 +570,39 @@ MCP_ENVIRONMENT=staging  # 또는 prod
 ```
 
 으로 환경을 변경하고 서버를 재시작합니다.
+
+## 통합 로그 (Loki + Alloy)
+
+### 일상 운영
+- 조회: Grafana → Explore → Loki datasource. 예: `{project="mcp-server-howto", service="mcp-server"} |~ "error"`.
+- 대시보드: Grafana → Dashboards → MCP Server → Unified Logs.
+
+### 사전 준비 (최초 1회)
+1. `.env`에 `DOCKER_GID`를 호스트 실제 값으로 설정:
+   ```
+   echo "DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)" >> .env
+   ```
+2. SELinux 활성 호스트(RHEL/CentOS): `setsebool -P container_use_socket on` (또는 alloy 컨테이너에 `:ro,z`).
+3. rootless Docker 환경: `docker-compose.yml`의 docker.sock 경로를 `$XDG_RUNTIME_DIR/docker.sock`로 수정.
+
+### 보존/디스크
+- Loki retention: 14일 (`limits_config.retention_period: 336h`). Compactor가 매 10분 주기로 삭제.
+- Docker json-file rotation: 50MB × 5 (alloy는 20MB × 3).
+- `loki-data` 볼륨 사용량 모니터링: `docker system df -v | grep loki-data`. 80% 초과 시 retention 단축 검토.
+
+### 장애 드릴 (분기마다)
+| 드릴 | 명령 | 합격 기준 |
+|---|---|---|
+| Alloy 재시작 후 positions 보존 | `docker compose restart alloy` | 중복 < 1초 분량 |
+| Alloy 재생성 후 positions 보존 | `docker compose rm -sf alloy && docker compose up -d alloy` | 동일 |
+| Loki 장기 다운 | `docker compose stop loki && sleep 1800 && docker compose start loki` | 30분 중 < 5분 분량 유실 |
+| 짧은 lifespan 컨테이너 수집 | `docker run --rm --network mcp-server-howto_mcp-net alpine echo hi` | Grafana에서 `service="alpine"` 검색 시 line 노출 |
+| Retention 동작 | 14일 초과 chunk 디렉터리(`/loki/chunks/`) 삭제 확인 | Compactor 주기 내 사라짐 |
+
+### 롤백
+1. `docker compose stop loki alloy && docker compose rm -f loki alloy`
+2. `docker volume rm mcp-server-howto_loki-data mcp-server-howto_alloy-data` (선택)
+3. `rm -rf config/loki config/alloy config/grafana/provisioning/datasources/loki.yml config/grafana/dashboards/unified-logs.json`
+4. `docker-compose.yml`에서 loki/alloy 서비스 + volumes 항목 제거.
+5. 각 서비스의 `logging:` 블록은 유지 (rotation은 통합로그와 무관하게 이득).
+6. 앱 코드 변경 없음 → 무위험.
