@@ -623,3 +623,23 @@ MCP_ENVIRONMENT=staging  # 또는 prod
 주의:
 - `__error__=""` 필터를 LogQL 끝에 붙이지 않으면 plain text 잔존 라인이 결과를 오염시킬 수 있다. JSON 본문 쿼리에는 권장.
 - `request_id`는 라벨이 아닌 본문 필드 — Loki 인덱스를 폭발시키지 않는다. `label_values()`로 자동완성은 안 됨 (의도).
+
+### 알람 (2C)
+
+Loki 기반 알람 2종이 `config/grafana/provisioning/alerting/`로 provisioning됨. Grafana 재시작 시 자동 등록.
+
+| 룰 | 조건 | 평가 |
+|---|---|---|
+| `HTTP5xxSpike` | gunicorn.access 5xx rate > 0.5 req/s | 5분 연속 |
+| `AppErrorLogSpike` | 앱 ERROR log rate > 5/s | 5분 연속 |
+
+**상태 확인**: Grafana → Alerting → Alert rules → folder `MCP Server`.
+
+**Contact point wiring** (운영 환경에서 1회):
+1. Grafana UI → Alerting → Contact points → `default-email`을 실제 채널(Slack webhook/SMTP 등)로 교체.
+2. 또는 `config/grafana/provisioning/alerting/contact-points.yaml`을 환경별로 분리해서 마운트.
+3. 변경 후 `docker compose restart grafana`.
+
+**임계값 조정**: 실 트래픽 baseline을 1주일 관찰 후 0.5/s, 5/s 값을 환경에 맞게 조정. 룰 파일 직접 수정 후 restart.
+
+**일시 비활성** (점검·배포 중): Grafana UI에서 해당 룰을 "Pause" 토글. provisioning 다음 reload에 다시 활성화됨 — 영구 비활성은 룰 파일에서 제거.

@@ -139,3 +139,28 @@ def test_request_id_cross_service_join():
         for lg in loggers_seen
     )
     assert app_seen, f"no app-side log line matched. saw: {loggers_seen}"
+
+
+def test_alert_rules_provisioned():
+    """Grafana provisioning API exposes both Loki alert rules."""
+    r = httpx.get(
+        f"{GRAFANA_URL}/api/v1/provisioning/alert-rules",
+        auth=GRAFANA_AUTH,
+        timeout=10,
+    )
+    assert r.status_code == 200, r.text
+    uids = {rule["uid"] for rule in r.json()}
+    assert "mcp-http-5xx-spike" in uids, f"missing 5xx rule. got: {uids}"
+    assert "mcp-app-error-log-spike" in uids, f"missing app error rule. got: {uids}"
+
+
+def test_alert_contact_point_provisioned():
+    """default-email contact point is registered."""
+    r = httpx.get(
+        f"{GRAFANA_URL}/api/v1/provisioning/contact-points",
+        auth=GRAFANA_AUTH,
+        timeout=10,
+    )
+    assert r.status_code == 200, r.text
+    names = {cp["name"] for cp in r.json()}
+    assert "default-email" in names, f"missing contact point. got: {names}"

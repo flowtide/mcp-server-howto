@@ -1,0 +1,97 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: mcp-logs
+    folder: MCP Server
+    interval: 1m
+    rules:
+      - uid: mcp-http-5xx-spike
+        title: HTTP5xxSpike
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              expr: 'sum(rate({project="mcp-server-howto", service="mcp-server"} | json | __error__="" | logger="gunicorn.access" | status >= 500 [5m]))'
+              refId: A
+              queryType: range
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.5]
+                  operator:
+                    type: and
+                  query:
+                    params: [B]
+                  reducer:
+                    type: last
+                    params: []
+              expression: B
+              refId: C
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "HTTP 5xx rate above 0.5 req/s for 5 min"
+          description: 'Grafana Explore: {project="mcp-server-howto"} | json | logger="gunicorn.access" | status >= 500'
+        labels:
+          severity: warning
+      - uid: mcp-app-error-log-spike
+        title: AppErrorLogSpike
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              expr: 'sum(rate({project="mcp-server-howto", service="mcp-server"} | json | __error__="" | level="ERROR" [5m]))'
+              refId: A
+              queryType: range
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [5]
+                  operator:
+                    type: and
+                  query:
+                    params: [B]
+                  reducer:
+                    type: last
+                    params: []
+              expression: B
+              refId: C
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "App ERROR log rate above 5/s for 5 min"
+          description: 'Grafana Explore: {project="mcp-server-howto"} | json | level="ERROR"'
+        labels:
+          severity: warning
