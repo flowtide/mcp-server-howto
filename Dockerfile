@@ -23,7 +23,8 @@ RUN uv pip install --system \
     "asyncpg>=0.30.0" \
     "redis>=5.3.0" \
     "httpx>=0.28.0" \
-    "python-jose[cryptography]>=3.4.0"
+    "python-jose[cryptography]>=3.4.0" \
+    "python-json-logger>=3.2,<4"
 
 # 애플리케이션 코드 복사
 COPY app ./app

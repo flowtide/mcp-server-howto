@@ -21,12 +21,10 @@ from starlette.routing import Mount, Route
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.health import readiness_check
+from app.logging_config import setup_logging
 from app.mcp_server import mcp
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
+setup_logging()
 logger = logging.getLogger(__name__)
 
 
