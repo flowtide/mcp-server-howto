@@ -1,0 +1,70 @@
+{
+  "title": "Unified Logs",
+  "uid": "unified-logs",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["logs", "loki"],
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "type": "query",
+        "datasource": { "type": "loki", "uid": "loki" },
+        "query": "label_values({project=\"mcp-server-howto\"}, service)",
+        "includeAll": true,
+        "multi": true,
+        "current": { "value": "$__all", "text": "All" }
+      },
+      {
+        "name": "search",
+        "type": "textbox",
+        "current": { "value": "", "text": "" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Log rate by service",
+      "type": "timeseries",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (service) (rate({project=\"mcp-server-howto\", service=~\"$service\"}[1m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Error stream",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 8 },
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" },
+      "targets": [
+        {
+          "expr": "{project=\"mcp-server-howto\", service=~\"$service\"} |~ \"(?i)error|exception|traceback\"",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Free search",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 20 },
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" },
+      "targets": [
+        {
+          "expr": "{project=\"mcp-server-howto\", service=~\"$service\"} |~ \"$search\"",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
