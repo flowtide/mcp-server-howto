@@ -30,6 +30,11 @@ services:
     networks:
       - mcp-net
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
 
   # ── PostgreSQL (감사 DB) ─────────────────────────────────
   postgres:
@@ -52,6 +57,11 @@ services:
     networks:
       - mcp-net
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
 
   # ── Redis (캐시) ────────────────────────────────────────
   redis:
@@ -68,6 +78,11 @@ services:
     networks:
       - mcp-net
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
 
   # ── Prometheus ─────────────────────────────────────────
   prometheus:
@@ -90,6 +105,11 @@ services:
     networks:
       - mcp-net
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
 
   # ── Grafana ─────────────────────────────────────────────
   grafana:
@@ -111,6 +131,11 @@ services:
     networks:
       - mcp-net
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
 
   # ── 통합 로그: Loki ─────────────────────────────────────
   loki:
