@@ -643,3 +643,32 @@ Loki 기반 알람 2종이 `config/grafana/provisioning/alerting/`로 provisioni
 **임계값 조정**: 실 트래픽 baseline을 1주일 관찰 후 0.5/s, 5/s 값을 환경에 맞게 조정. 룰 파일 직접 수정 후 restart.
 
 **일시 비활성** (점검·배포 중): Grafana UI에서 해당 룰을 "Pause" 토글. provisioning 다음 reload에 다시 활성화됨 — 영구 비활성은 룰 파일에서 제거.
+
+### 분산 트레이싱 (2D)
+
+App OTel SDK가 Starlette/asyncpg/redis 호출을 자동으로 span으로 기록 → Alloy(`otelcol.receiver.otlp` → `otelcol.processor.batch` → `otelcol.exporter.otlp`) → Tempo(`tempo:3200`).
+
+**보존**: Tempo filesystem 7일 (`block_retention: 168h`). 디스크 한도는 `tempo-data` volume.
+
+**조회**: Grafana → Explore → Tempo datasource. trace ID 직접 입력 또는 Loki 로그에서 derived field `TraceID` 클릭.
+
+**Loki ↔ Tempo 양방향**:
+- Loki 로그 라인 → `TraceID` 링크(derivedFields) → Tempo trace 화면.
+- Tempo trace 화면 → "Logs for this span" (tracesToLogsV2) → Loki query `{project="mcp-server-howto"} | json | otelTraceID="<id>"`.
+
+**Sampling 조정** (운영 부하 시):
+- mcp-server env `OTEL_TRACES_SAMPLER=parentbased_traceidratio` + `OTEL_TRACES_SAMPLER_ARG=0.05` (5% sampling).
+- 비활성: `OTEL_TRACES_SAMPLER=always_off`.
+- 변경 후 `docker compose up -d --force-recreate mcp-server`.
+
+**BSP 큐** (drop 발생 시 조정):
+- `OTEL_BSP_MAX_QUEUE_SIZE` (기본 2048): 큐 크기.
+- `OTEL_BSP_EXPORT_TIMEOUT` (기본 10000 ms): 배치당 export timeout.
+
+**호스트 디버깅** (Alloy OTLP 포트 외부 노출 — 기본 X):
+- 필요 시 docker-compose.yml의 alloy 서비스에 `ports: ["127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]` 일시 추가 후 restart.
+
+**롤백**:
+1. `git revert <pr-1..pr-4>` 또는 `git reset --hard <pre-2d>`.
+2. `docker compose rm -sf tempo`, `docker volume rm mcp-server-howto_tempo-data`.
+3. app/main.py에서 setup_tracing 호출 자동 제거 → 다음 boot부터 OTel 비활성.

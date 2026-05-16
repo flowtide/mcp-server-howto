@@ -11,3 +11,8 @@ datasources:
     jsonData:
       maxLines: 1000
       timeout: 30
+      derivedFields:
+        - name: TraceID
+          matcherRegex: '"otelTraceID":\s*"([0-9a-f]{32})"'
+          url: '$${__value.raw}'
+          datasourceUid: tempo

@@ -164,3 +164,90 @@ def test_alert_contact_point_provisioned():
     assert r.status_code == 200, r.text
     names = {cp["name"] for cp in r.json()}
     assert "default-email" in names, f"missing contact point. got: {names}"
+
+
+def test_tempo_datasource_provisioned():
+    r = httpx.get(f"{GRAFANA_URL}/api/datasources/name/Tempo", auth=GRAFANA_AUTH)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["type"] == "tempo"
+    assert body["url"] == "http://tempo:3200"
+
+
+def test_tempo_datasource_healthy():
+    r = httpx.get(
+        f"{GRAFANA_URL}/api/datasources/uid/tempo/health",
+        auth=GRAFANA_AUTH,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "OK"
+
+
+def test_trace_appears_in_tempo():
+    """Polling-based (no fixed sleep). REVIEW-2D M8."""
+    import json as _json
+    import time as _time
+
+    marker = f"TRACE_{int(_time.time())}"
+    r = httpx.get(
+        "http://localhost:18000/healthz",
+        headers={"X-Request-Id": marker},
+        timeout=5,
+    )
+    assert r.status_code == 200
+
+    # Poll Loki up to 30s for our log line with the marker -> extract otelTraceID.
+    trace_id = None
+    deadline = _time.time() + 30
+    while _time.time() < deadline:
+        end_ns = _time.time_ns()
+        start_ns = end_ns - 5 * 60 * 1_000_000_000
+        resp = httpx.get(
+            f"{GRAFANA_URL}/api/datasources/proxy/uid/loki/loki/api/v1/query_range",
+            params={
+                "query": (
+                    f'{{project="mcp-server-howto",service="mcp-server"}} '
+                    f'| json | __error__="" | request_id="{marker}"'
+                ),
+                "start": str(start_ns),
+                "end": str(end_ns),
+            },
+            auth=GRAFANA_AUTH,
+            timeout=10,
+        )
+        if resp.status_code == 200:
+            for stream in resp.json()["data"]["result"]:
+                for _ts, line in stream["values"]:
+                    try:
+                        obj = _json.loads(line)
+                    except Exception:
+                        continue
+                    if obj.get("request_id") == marker and obj.get("otelTraceID"):
+                        trace_id = obj["otelTraceID"]
+                        break
+                if trace_id:
+                    break
+        if trace_id:
+            break
+        _time.sleep(2)
+    assert trace_id, f"otelTraceID not found in Loki for marker={marker}"
+
+    # Poll Tempo up to 60s for the trace.
+    deadline = _time.time() + 60
+    last_status = None
+    while _time.time() < deadline:
+        resp = httpx.get(
+            f"{GRAFANA_URL}/api/datasources/proxy/uid/tempo/api/traces/{trace_id}",
+            auth=GRAFANA_AUTH,
+            timeout=10,
+        )
+        last_status = resp.status_code
+        if resp.status_code == 200:
+            body = resp.json()
+            batches = body.get("batches") or body.get("resourceSpans") or []
+            assert len(batches) >= 1, f"trace has no batches: {body}"
+            return
+        _time.sleep(3)
+    raise AssertionError(
+        f"trace {trace_id} not found in Tempo within 60s. last_status={last_status}"
+    )
