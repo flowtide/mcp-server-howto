@@ -24,7 +24,13 @@ RUN uv pip install --system \
     "redis>=5.3.0" \
     "httpx>=0.28.0" \
     "python-jose[cryptography]>=3.4.0" \
-    "python-json-logger>=3.2,<4"
+    "python-json-logger>=3.2,<4" \
+    "opentelemetry-api==1.41.1" \
+    "opentelemetry-sdk==1.41.1" \
+    "opentelemetry-exporter-otlp-proto-grpc==1.41.1" \
+    "opentelemetry-instrumentation-starlette==0.62b1" \
+    "opentelemetry-instrumentation-asyncpg==0.62b1" \
+    "opentelemetry-instrumentation-redis==0.62b1"
 
 # 애플리케이션 코드 복사
 COPY app ./app

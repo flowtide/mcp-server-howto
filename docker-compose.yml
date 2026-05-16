@@ -13,6 +13,10 @@ services:
       MCP_AUDIT_DB_DSN:        postgresql://mcp_user:mcp_pass_2024@postgres:5432/mcp_audit
       MCP_REDIS_URL:           redis://redis:6379/0
       MCP_AUDIT_HMAC_SECRET:   "local-dev-hmac-secret-change-in-prod"
+      OTEL_EXPORTER_OTLP_ENDPOINT:    http://alloy:4317
+      OTEL_BSP_MAX_QUEUE_SIZE:        "2048"
+      OTEL_BSP_EXPORT_TIMEOUT:        "10000"
+      OTEL_TRACES_SAMPLER:            parentbased_always_on
     ports:
       - "18000:8000"
     depends_on:

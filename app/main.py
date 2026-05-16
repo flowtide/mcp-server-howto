@@ -23,6 +23,7 @@ from app.health import readiness_check
 from app.logging_config import setup_logging
 from app.middleware.request_id import RequestIdASGIMiddleware
 from app.mcp_server import mcp
+from app.tracing import setup_tracing
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -101,3 +102,4 @@ app = Starlette(
     lifespan=lifespan,
 )
 app.add_middleware(RequestIdASGIMiddleware)
+setup_tracing(app)
