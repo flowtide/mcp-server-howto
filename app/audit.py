@@ -3,7 +3,7 @@ app/audit.py
 감사 이벤트 기록 모듈.
 
 - HMAC SHA-256 hash chain으로 이벤트 무결성을 보호한다.
-- 로컬 개발 환경에서는 stdout(structlog)에만 출력하고 DB insert를 건너뛴다.
+- 로컬 개발 환경에서는 stdout(python-json-logger JSON)에만 출력하고 DB insert를 건너뛴다.
 - 운영 환경에서는 asyncpg로 PostgreSQL audit_events 테이블에 append-only insert한다.
 """
 
@@ -15,6 +15,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from app.context import get_request_id
 from app.metrics import MCP_AUDIT_EVENTS, MCP_AUDIT_WRITE_ERRORS
 from app.settings import settings
 
@@ -132,7 +133,7 @@ async def record_audit_event(
     if not settings.audit_enabled:
         return
 
-    request_id = str(getattr(getattr(ctx, "request_context", None), "request_id", uuid.uuid4()))
+    request_id = get_request_id() or str(uuid.uuid4())
     actor: dict = getattr(getattr(ctx, "request_context", None), "actor", {}) or {}
 
     event: dict[str, Any] = {
