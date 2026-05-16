@@ -83,3 +83,57 @@ def test_log_lines_reach_loki():
         marker in line for stream in streams for _ts, line in stream["values"]
     )
     assert found, f"Marker {marker!r} not found in Loki within 10s"
+
+
+def test_request_id_cross_service_join():
+    """Marker request_id appears in BOTH app log and gunicorn.access log."""
+    import time as _time
+    marker = f"REQ_2A_{int(_time.time())}"
+
+    # Hit /healthz with the marker
+    r = httpx.get(
+        "http://localhost:18000/healthz",
+        headers={"X-Request-Id": marker},
+        timeout=5,
+    )
+    assert r.status_code == 200
+    assert r.headers.get("X-Request-Id") == marker
+
+    _time.sleep(10)  # let Alloy push to Loki
+
+    end_ns = _time.time_ns()
+    start_ns = end_ns - 5 * 60 * 1_000_000_000
+
+    resp = httpx.get(
+        f"{GRAFANA_URL}/api/datasources/proxy/uid/loki/loki/api/v1/query_range",
+        params={
+            "query": (
+                f'{{project="mcp-server-howto",service="mcp-server"}} '
+                f'| json | __error__="" | request_id="{marker}"'
+            ),
+            "start": str(start_ns),
+            "end": str(end_ns),
+        },
+        auth=GRAFANA_AUTH,
+        timeout=10,
+    )
+    assert resp.status_code == 200, resp.text
+    streams = resp.json()["data"]["result"]
+    loggers_seen = set()
+    for stream in streams:
+        for _ts, line in stream["values"]:
+            try:
+                obj = __import__("json").loads(line)
+            except Exception:
+                continue
+            if obj.get("request_id") == marker:
+                loggers_seen.add(obj.get("logger", ""))
+    assert "gunicorn.access" in loggers_seen, (
+        f"gunicorn.access missing. saw: {loggers_seen}"
+    )
+    # any app.* logger or uvicorn.error counts as "app side"
+    app_seen = any(
+        lg.startswith("app.") or lg == "uvicorn.error" or lg == "root"
+        for lg in loggers_seen
+    )
+    assert app_seen, f"no app-side log line matched. saw: {loggers_seen}"
