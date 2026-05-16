@@ -27,6 +27,7 @@ schema_config:
 
 limits_config:
   retention_period: 336h           # 14d
+  discover_service_name: []
   ingestion_rate_mb: 8
   ingestion_burst_size_mb: 16
   max_label_name_length: 1024
