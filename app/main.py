@@ -18,10 +18,10 @@ from prometheus_client import make_asgi_app
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
-from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.health import readiness_check
 from app.logging_config import setup_logging
+from app.middleware.request_id import RequestIdASGIMiddleware
 from app.mcp_server import mcp
 
 setup_logging()
@@ -100,3 +100,4 @@ app = Starlette(
     ],
     lifespan=lifespan,
 )
+app.add_middleware(RequestIdASGIMiddleware)
