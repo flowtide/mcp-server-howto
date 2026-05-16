@@ -186,12 +186,36 @@ services:
         max-size: "20m"
         max-file: "3"
 
+  # ── 분산 트레이싱: Tempo ────────────────────────────────
+  tempo:
+    image: grafana/tempo:2.6.0
+    container_name: tempo
+    command: ["-config.file=/etc/tempo/tempo-config.yaml"]
+    volumes:
+      - ./config/tempo/tempo-config.yaml:/etc/tempo/tempo-config.yaml:ro
+      - tempo-data:/var/tempo
+    networks:
+      - mcp-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3200/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
 volumes:
   postgres-data:
   prometheus-data:
   grafana-data:
   loki-data:
   alloy-data:
+  tempo-data:
 
 networks:
   mcp-net:
